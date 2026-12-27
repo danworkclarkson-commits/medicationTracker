@@ -81,6 +81,8 @@ class WidgetTest {
         try {
             assertNull("too early", shown())
             waitFor("reminder", 90_000) { shown() != null }
+            shot("reminder-popup")
+            Thread.sleep(8_000) // let the pop-up finish before opening the shade
             inst.uiAutomation.executeShellCommand("cmd statusbar expand-notifications").close()
             shot("reminder")
             inst.uiAutomation.executeShellCommand("cmd statusbar collapse").close()
