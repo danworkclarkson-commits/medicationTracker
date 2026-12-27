@@ -19,7 +19,8 @@ jobs:
         with: { distribution: temurin, java-version: 17, cache: gradle }
       - name: Unit tests, lint and APK
         run: ./gradlew testReleaseUnitTest lintRelease assembleRelease
-      - run: cp app/build/outputs/apk/release/app-release.apk medication-tracker.apk
+      - if: always()
+        run: cp app/build/outputs/apk/release/app-release.apk medication-tracker.apk
       - uses: actions/upload-artifact@v4
         with: { name: apk, path: medication-tracker.apk }
       - name: Allow emulator acceleration
@@ -39,7 +40,8 @@ jobs:
         if: always()
         with: { name: screenshots, path: screenshots, if-no-files-found: ignore }
 
-      - run: |
+      - if: always()
+        run: |
           mkdir -p shots && cp screenshots/*.png shots/
           git config user.name github-actions && git config user.email github-actions@github.com
           git add shots && git commit -m "Screenshots" && git push
