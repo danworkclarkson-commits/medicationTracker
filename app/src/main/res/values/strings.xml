@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Medication Tracker</string>
+    <string name="widget_label">Today\'s pill</string>
+    <string name="widget_description">Tap once when you have taken your pill</string>
+    <string name="widget_due">Tap when taken</string>
+    <string name="widget_taken">Taken at %1$s</string>
+    <string name="widget_last">Last: %1$s</string>
+    <string name="widget_none">No pills recorded yet</string>
+</resources>

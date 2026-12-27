@@ -1,0 +1,112 @@
+package io.github.danworkclarkson.medicationtracker
+
+import android.appwidget.AppWidgetHost
+import android.appwidget.AppWidgetHostView
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.content.Context
+import android.graphics.Bitmap
+import android.view.Gravity
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.TextView
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
+import java.time.LocalDate
+import java.time.OffsetDateTime
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** Hosts the real widget, as a launcher does, and taps it. Needs `appwidget grantbind`. */
+@RunWith(AndroidJUnit4::class)
+class WidgetTest {
+    private val inst = InstrumentationRegistry.getInstrumentation()
+    private val context: Context = inst.targetContext
+    private val store = DoseStore.get(context)
+
+    @Before fun clear() = store.all().forEach { store.remove(it.day) }
+
+    @Test fun oneTapRecordsExactlyOnePill() {
+        store.set(LocalDate.now().minusDays(1), OffsetDateTime.now().minusDays(1))
+        val host = AppWidgetHost(context, 1)
+        val manager = AppWidgetManager.getInstance(context)
+        val id = host.allocateAppWidgetId()
+        assertTrue(manager.bindAppWidgetIdIfAllowed(id, ComponentName(context, PillWidget::class.java)))
+
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            lateinit var view: AppWidgetHostView
+            scenario.onActivity { a ->
+                host.startListening()
+                view = host.createView(a, id, manager.getAppWidgetInfo(id))
+                val px = a.resources.displayMetrics.density
+                a.setContentView(FrameLayout(a).apply {
+                    addView(view, FrameLayout.LayoutParams((250 * px).toInt(), (90 * px).toInt(), Gravity.CENTER))
+                })
+            }
+            waitFor("due widget") { text(view, R.id.widget_subtitle).startsWith("Last:") }
+            shot("widget-due")
+
+            inst.runOnMainSync {
+                val root = view.findViewById<View>(R.id.widget_root)
+                root.performClick(); root.performClick()
+            }
+            waitFor("taken widget") { text(view, R.id.widget_title).startsWith("Taken at") }
+            shot("widget-taken")
+            assertEquals(2, store.all().size) // yesterday and one for today
+            val first = store.on(LocalDate.now())!!
+            assertEquals(LocalDate.now(), first.takenAt.toLocalDate())
+
+            assertFalse(store.takeNow(OffsetDateTime.now().plusSeconds(5)))
+            assertEquals(first, store.on(LocalDate.now()))
+            assertNotNull("midnight reset scheduled", pendingMidnight())
+
+            store.remove(LocalDate.now())
+            waitFor("due again") { text(view, R.id.widget_title) == context.getString(R.string.widget_due) }
+        }
+        host.deleteHost()
+    }
+
+    @Test fun calendarScreenshots() {
+        val now = OffsetDateTime.now()
+        (1L..20L).filter { it != 4L && it != 11L }.forEach {
+            val t = now.minusDays(it).withHour(8).withMinute(((it * 7) % 60).toInt())
+            store.set(t.toLocalDate(), t)
+        }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            shot("app-due")
+            assertTrue(store.takeNow())
+            shot("app-taken")
+        }
+    }
+
+    private fun pendingMidnight(): String? {
+        val dump = inst.uiAutomation.executeShellCommand("dumpsys alarm")
+        return android.os.ParcelFileDescriptor.AutoCloseInputStream(dump).bufferedReader()
+            .readLines().firstOrNull { "DayChangeReceiver" in it }
+    }
+
+    private fun text(v: View, id: Int): String {
+        var s = ""
+        inst.runOnMainSync { s = v.findViewById<TextView>(id)?.text?.toString().orEmpty() }
+        return s
+    }
+
+    private fun waitFor(what: String, check: () -> Boolean) {
+        val end = System.currentTimeMillis() + 15_000
+        while (!check()) {
+            assertTrue("timed out waiting for $what", System.currentTimeMillis() < end)
+            Thread.sleep(100)
+        }
+    }
+
+    private fun shot(name: String) {
+        inst.waitForIdleSync(); Thread.sleep(1500)
+        File(context.getExternalFilesDir(null), "$name.png").outputStream().use {
+            inst.uiAutomation.takeScreenshot().compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
+    }
+}

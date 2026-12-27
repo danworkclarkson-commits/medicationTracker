@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="page">#0F1719</color>
+    <color name="due_bg">#8AD3DE</color>
+    <color name="due_text">#00363E</color>
+    <color name="due_subtext">#0B4A54</color>
+    <color name="taken_bg">#17392A</color>
+    <color name="taken_text">#D5F2DE</color>
+    <color name="taken_subtext">#A9D3B7</color>
+    <color name="taken_mark">#7FD99B</color>
+    <color name="taken_mark_tick">#00391A</color>
+</resources>
