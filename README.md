@@ -2,6 +2,10 @@
 
 An Android app and home screen widget for taking exactly one pill a day.
 
+![The widget before and after tapping](docs/widget.png)
+
+<img src="docs/app-taken.png" width="300" alt="Calendar with a tick and time on each day a pill was taken">
+
 - **Widget:** tap it when you take your pill. It records the time and shows a tick until midnight.
 - **Calendar:** each day you took it has a tick and the time. Missed days have a red ring.
 - **One a day:** the database allows one entry per day, so extra taps are ignored and keep the original time. Once today is ticked, tapping the widget only opens the app.
