@@ -1,14 +1,19 @@
 package io.github.danworkclarkson.medicationtracker
 
+import android.Manifest
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.text.format.DateFormat
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -47,6 +52,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        DayState.sync(this)
         setContent { AppTheme { TrackerScreen(DoseStore.get(this)) } }
     }
 }
@@ -109,7 +115,9 @@ private fun TrackerScreen(store: DoseStore) {
                 .padding(horizontal = 16.dp, vertical = 20.dp)
         ) {
             TodayPanel(today, doses[today], doses.values.lastOrNull()) { store.takeNow() }
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(12.dp))
+            ReminderRow()
+            Spacer(Modifier.height(24.dp))
             Calendar(YearMonth.from(today).plusMonths(offset.toLong()), today, doses,
                 canGoForward = offset < 0,
                 onMove = { offset += it },
@@ -164,6 +172,65 @@ private fun TodayPanel(today: LocalDate, dose: Dose?, last: Dose?, onTake: () ->
             Text("Last pill: ${formatShort(it.day)}, ${formatTime(context, it.takenAt)}", color = muted, fontSize = 14.sp)
         }
     }
+}
+
+@Composable
+private fun ReminderRow() {
+    val context = LocalContext.current
+    val reminder = remember { Reminder(context.applicationContext) }
+    var enabled by remember { mutableStateOf(reminder.enabled) }
+    var time by remember { mutableStateOf(reminder.time) }
+    var allowed by remember { mutableStateOf(reminder.allowed()) }
+    var choosing by remember { mutableStateOf(false) }
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+
+    fun apply(on: Boolean, at: LocalTime = time) {
+        reminder.set(on, at)
+        enabled = on; time = at; allowed = reminder.allowed()
+    }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { apply(true) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { allowed = reminder.allowed() }
+
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(
+            Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(12.dp))
+                .clickable(onClickLabel = "Change reminder time") { choosing = true }
+                .padding(vertical = 8.dp)
+        ) {
+            Text("Remind me at ${formatTime(context, time)}", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text(if (enabled) "Only if the pill isn't recorded. Tap to change." else "Off. Tap to change the time.",
+                fontSize = 14.sp, color = muted)
+        }
+        Spacer(Modifier.width(12.dp))
+        Switch(enabled, { on ->
+            if (on && !allowed && Build.VERSION.SDK_INT >= 33) ask.launch(Manifest.permission.POST_NOTIFICATIONS)
+            else apply(on)
+        }, Modifier.spokenAs("Daily reminder"))
+    }
+    if (enabled && !allowed) {
+        Text("Notifications are blocked, so this reminder won't appear.",
+            fontSize = 14.sp, color = MaterialTheme.colorScheme.error)
+        TextButton({
+            context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+        }) { Text("Allow notifications") }
+    }
+    if (choosing) ReminderTimeDialog(time, onSave = { apply(enabled, it); choosing = false }) { choosing = false }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ReminderTimeDialog(time: LocalTime, onSave: (LocalTime) -> Unit, onClose: () -> Unit) {
+    val picker = rememberTimePickerState(time.hour, time.minute, DateFormat.is24HourFormat(LocalContext.current))
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("Reminder time", fontSize = 20.sp) },
+        text = { TimeInput(picker) },
+        confirmButton = { TextButton({ onSave(LocalTime.of(picker.hour, picker.minute)) }) { Text("Save time") } },
+        dismissButton = { TextButton(onClose) { Text("Cancel") } }
+    )
 }
 
 private val monthTitle = DateTimeFormatter.ofPattern("MMMM yyyy")

@@ -1,17 +1,13 @@
 package io.github.danworkclarkson.medicationtracker
 
-import android.app.AlarmManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
-import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import android.widget.RemoteViews
 import java.time.LocalDate
-import java.time.ZonedDateTime
 
 class PillWidget : AppWidgetProvider() {
 
@@ -20,7 +16,7 @@ class PillWidget : AppWidgetProvider() {
         else super.onReceive(context, intent)
     }
 
-    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = refresh(context)
+    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = DayState.sync(context)
 
     companion object {
         const val ACTION_TAKE = "io.github.danworkclarkson.medicationtracker.TAKE"
@@ -30,7 +26,6 @@ class PillWidget : AppWidgetProvider() {
             val ids = manager.getAppWidgetIds(ComponentName(context, PillWidget::class.java))
             if (ids.isEmpty()) return
             manager.updateAppWidget(ids, build(context))
-            DayChangeReceiver.schedule(context)
         }
 
         fun build(context: Context): RemoteViews {
@@ -63,28 +58,6 @@ class PillWidget : AppWidgetProvider() {
                 )
                 val take = Intent(context, PillWidget::class.java).setAction(ACTION_TAKE)
                 setOnClickPendingIntent(R.id.widget_root, PendingIntent.getBroadcast(context, 0, take, flags))
-            }
-        }
-    }
-}
-
-/** Redraws the widget when the day changes, so yesterday's tick never lingers. */
-class DayChangeReceiver : BroadcastReceiver() {
-
-    override fun onReceive(context: Context, intent: Intent) = PillWidget.refresh(context)
-
-    companion object {
-        fun schedule(context: Context) {
-            val alarms = context.getSystemService(AlarmManager::class.java)
-            val fire = PendingIntent.getBroadcast(
-                context, 0, Intent(context, DayChangeReceiver::class.java),
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-            val at = nextMidnight(ZonedDateTime.now()).toInstant().toEpochMilli()
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarms.canScheduleExactAlarms()) {
-                alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, fire)
-            } else {
-                alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, fire)
             }
         }
     }

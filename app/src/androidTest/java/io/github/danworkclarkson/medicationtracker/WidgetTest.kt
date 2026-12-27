@@ -1,5 +1,6 @@
 package io.github.danworkclarkson.medicationtracker
 
+import android.app.NotificationManager
 import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetHostView
 import android.appwidget.AppWidgetManager
@@ -15,6 +16,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.OffsetDateTime
 import org.junit.Assert.*
 import org.junit.Before
@@ -70,7 +72,37 @@ class WidgetTest {
         host.deleteHost()
     }
 
+    /** Waits for the real alarm, then uses the button on the real notification. */
+    @Test fun reminderFiresAndItsButtonRecordsThePill() {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        fun shown() = manager.activeNotifications.firstOrNull { it.id == Reminder.ID }?.notification
+        val reminder = Reminder(context)
+        reminder.set(true, LocalTime.now().plusMinutes(1))
+        try {
+            assertNull("too early", shown())
+            waitFor("reminder", 90_000) { shown() != null }
+            inst.uiAutomation.executeShellCommand("cmd statusbar expand-notifications").close()
+            shot("reminder")
+            inst.uiAutomation.executeShellCommand("cmd statusbar collapse").close()
+
+            shown()!!.actions.single().actionIntent.send()
+            waitFor("pill recorded") { store.on(LocalDate.now()) != null }
+            waitFor("reminder cleared") { shown() == null }
+        } finally { reminder.set(false) }
+    }
+
+    @Test fun noReminderOnceTaken() {
+        assertTrue(store.takeNow())
+        val reminder = Reminder(context)
+        reminder.set(true, LocalTime.now().plusMinutes(1))
+        try {
+            Thread.sleep(65_000)
+            assertEquals(0, context.getSystemService(NotificationManager::class.java).activeNotifications.count { it.id == Reminder.ID })
+        } finally { reminder.set(false) }
+    }
+
     @Test fun calendarScreenshots() {
+        Reminder(context).set(true, LocalTime.of(20, 0))
         val now = OffsetDateTime.now()
         (1L..20L).filter { it != 4L && it != 11L }.forEach {
             val t = now.minusDays(it).withHour(8).withMinute(((it * 7) % 60).toInt())
@@ -95,8 +127,8 @@ class WidgetTest {
         return s
     }
 
-    private fun waitFor(what: String, check: () -> Boolean) {
-        val end = System.currentTimeMillis() + 15_000
+    private fun waitFor(what: String, millis: Long = 15_000, check: () -> Boolean) {
+        val end = System.currentTimeMillis() + millis
         while (!check()) {
             assertTrue("timed out waiting for $what", System.currentTimeMillis() < end)
             Thread.sleep(100)

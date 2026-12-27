@@ -7,4 +7,8 @@
     <string name="widget_taken">Taken at %1$s</string>
     <string name="widget_last">Last: %1$s</string>
     <string name="widget_none">No pills recorded yet</string>
+    <string name="reminder_channel">Daily reminder</string>
+    <string name="reminder_title">Pill not taken yet</string>
+    <string name="reminder_text">Nothing is recorded for today.</string>
+    <string name="reminder_take">I\'ve taken it</string>
 </resources>

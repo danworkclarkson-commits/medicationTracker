@@ -71,7 +71,7 @@ class DoseStore private constructor(private val context: Context) :
 
     private fun changed() {
         revision.value++
-        PillWidget.refresh(context)
+        DayState.sync(context)
     }
 
     companion object {

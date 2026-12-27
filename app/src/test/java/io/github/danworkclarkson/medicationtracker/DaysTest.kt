@@ -31,4 +31,23 @@ class DaysTest {
         assertFalse(isMissed(d("2026-12-19"), today, first, taken))
         assertFalse(isMissed(d("2026-12-26"), today, null, emptySet()))
     }
+
+    private fun at(s: String) = ZonedDateTime.of(java.time.LocalDateTime.parse(s), ZoneId.of("Europe/London"))
+    private val eight = java.time.LocalTime.of(20, 0)
+
+    @Test fun reminderIsTodayUnlessTakenOrPast() {
+        assertEquals(at("2026-12-27T20:00"), nextReminder(at("2026-12-27T09:00"), eight, false))
+        assertEquals(at("2026-12-28T20:00"), nextReminder(at("2026-12-27T09:00"), eight, true))
+        assertEquals(at("2026-12-28T20:00"), nextReminder(at("2026-12-27T20:00"), eight, false))
+    }
+
+    @Test fun remindsOnceAndOnlyIfNotTaken() {
+        val today = d("2026-12-27")
+        assertFalse(reminderDue(at("2026-12-27T19:59"), eight, true, false, null))
+        assertTrue(reminderDue(at("2026-12-27T20:00"), eight, true, false, today.minusDays(1)))
+        assertTrue(reminderDue(at("2026-12-27T21:30"), eight, true, false, null)) // phone was off
+        assertFalse(reminderDue(at("2026-12-27T20:00"), eight, true, true, null))
+        assertFalse(reminderDue(at("2026-12-27T21:30"), eight, true, false, today))
+        assertFalse(reminderDue(at("2026-12-27T20:00"), eight, false, false, null))
+    }
 }

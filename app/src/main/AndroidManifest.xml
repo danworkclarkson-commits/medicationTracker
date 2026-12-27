@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Used only to reset the widget at midnight. There is no internet permission. -->
+    <!-- For the midnight reset and the daily reminder. There is no internet permission. -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
@@ -36,7 +37,7 @@
                 android:resource="@xml/pill_widget_info" />
         </receiver>
 
-        <!-- Midnight alarm, plus anything that can change what "today" means. -->
+        <!-- Midnight and reminder alarms, plus anything that can change what "today" means. -->
         <receiver
             android:name=".DayChangeReceiver"
             android:exported="false">

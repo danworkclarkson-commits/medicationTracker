@@ -12,21 +12,26 @@ android {
         applicationId = "io.github.danworkclarkson.medicationtracker"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
-    // A fixed, public debug key. Every build must be signed with the same key or Android
-    // refuses to update in place, and uninstalling would erase the pill history.
+    // A fixed, public key. Every build must be signed with the same key or Android refuses
+    // to update in place, and uninstalling would erase the pill history.
     signingConfigs {
-        getByName("debug") {
-            storeFile = file("debug.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
+        create("shared") {
+            storeFile = file("signing.keystore")
+            storePassword = "medication"
+            keyAlias = "medicationtracker"
+            keyPassword = "medication"
         }
     }
+    buildTypes {
+        debug { signingConfig = signingConfigs.getByName("shared") }
+        release { signingConfig = signingConfigs.getByName("shared") }
+    }
+    testBuildType = "release" // the emulator tests the same build people install
 
     buildFeatures { compose = true }
     compileOptions {
