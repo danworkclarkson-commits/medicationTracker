@@ -48,6 +48,11 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with: { name: apk }
-      - run: gh release create "$GITHUB_REF_NAME" medication-tracker.apk --repo "$GITHUB_REPOSITORY" --title "Medication Tracker $GITHUB_REF_NAME" --notes "Download medication-tracker.apk on an Android phone and open it to install."
+      - name: Attach the APK, creating the release if the tag was pushed without one
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 ||
+            gh release create "$GITHUB_REF_NAME" --title "Medication Tracker $GITHUB_REF_NAME" --notes "Download medication-tracker.apk on an Android phone and open it to install."
+          gh release upload "$GITHUB_REF_NAME" medication-tracker.apk --clobber
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

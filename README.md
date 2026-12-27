@@ -29,6 +29,6 @@ Needs Android 8 or later.
 
 Open the folder in Android Studio, or run `./gradlew assembleDebug` with JDK 17 and the Android SDK.
 
-GitHub Actions tests every push, including tapping the widget on an emulator. Pushing a tag such as `v1.0.1` publishes a release; raise `versionCode` and `versionName` in `app/build.gradle.kts` first.
+GitHub Actions tests every push, including tapping the widget on an emulator. Creating a release on GitHub with a tag such as `v1.0.1` builds the APK and attaches it after a few minutes; raise `versionCode` and `versionName` in `app/build.gradle.kts` first.
 
 The signing key in `app/debug.keystore` is public so that anyone's build can update another in place. Install APKs only from a source you trust, and use a private key if you ever publish to an app store.
