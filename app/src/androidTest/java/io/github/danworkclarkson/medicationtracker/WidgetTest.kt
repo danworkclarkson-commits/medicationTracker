@@ -81,8 +81,15 @@ class WidgetTest {
         try {
             assertNull("too early", shown())
             waitFor("reminder", 90_000) { shown() != null }
+            shot("reminder-popup")
+            Thread.sleep(8_000) // let the pop-up finish before opening the shade
             inst.uiAutomation.executeShellCommand("cmd statusbar expand-notifications").close()
             shot("reminder")
+            waitFor("reminder visible in the shade") {
+                inst.uiAutomation.rootInActiveWindow
+                    ?.findAccessibilityNodeInfosByText(context.getString(R.string.reminder_title))
+                    ?.any { it.isVisibleToUser } == true
+            }
             inst.uiAutomation.executeShellCommand("cmd statusbar collapse").close()
 
             shown()!!.actions.single().actionIntent.send()
